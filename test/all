@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# ============================================================
+# Lance tous les tests du projet Joyeux Noël : lint, serveur, smoke.
+# Usage : bash test/all
+# ============================================================
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export PORT="${PORT:-8090}"
+export BASE_URL="http://127.0.0.1:${PORT}"
+
+arreter_serveur() {
+  if [ -f .test-server.pid ]; then
+    kill "$(cat .test-server.pid)" 2>/dev/null || true
+    rm -f .test-server.pid
+  fi
+}
+trap arreter_serveur EXIT
+
+bash test/lint
+bash test/run
+bash test/smoke
+
+echo ""
+echo "Tous les tests sont passés."

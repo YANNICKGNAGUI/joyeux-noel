@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# ============================================================
+# Démarrage du site pour les tests.
+# Préfère PHP (nécessaire pour send.php), sinon Python (statique).
+# ============================================================
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+PORT="${PORT:-8090}"
+BASE_URL="http://127.0.0.1:${PORT}"
+PID_FILE=".test-server.pid"
+LOG_FILE=".test-server.log"
+
+# Arrête un éventuel serveur de test déjà lancé.
+if [ -f "$PID_FILE" ]; then
+  ANCIEN_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
+  if [ -n "$ANCIEN_PID" ] && kill -0 "$ANCIEN_PID" 2>/dev/null; then
+    kill "$ANCIEN_PID" 2>/dev/null || true
+  fi
+  rm -f "$PID_FILE"
+fi
+
+# 1) PHP : sert aussi send.php (envoi d'email).
+PHP=""
+if command -v php >/dev/null 2>&1; then
+  PHP="php"
+elif [ -x "/c/wamp/bin/php/php5.5.12/php.exe" ]; then
+  PHP="/c/wamp/bin/php/php5.5.12/php.exe"
+fi
+
+if [ -n "$PHP" ]; then
+  echo "==> Démarrage du serveur PHP sur $BASE_URL"
+  nohup "$PHP" -S "127.0.0.1:${PORT}" -t . >"$LOG_FILE" 2>&1 &
+  echo $! >"$PID_FILE"
+else
+  # 2) Repli : serveur statique Python (sans PHP, send.php non testé).
+  PYTHON=""
+  for candidat in python python3 py; do
+    if command -v "$candidat" >/dev/null 2>&1 \
+      && "$candidat" -c 'import sys; raise SystemExit(0 if sys.version_info[0] == 3 else 1)' >/dev/null 2>&1; then
+      PYTHON="$candidat"
+      break
+    fi
+  done
+
+  if [ -z "$PYTHON" ]; then
+    echo "  KO   PHP ou Python 3 est requis pour démarrer le serveur de test"
+    exit 1
+  fi
+
+  echo "==> Démarrage du serveur statique sur $BASE_URL (sans PHP)"
+  nohup "$PYTHON" -m http.server "$PORT" --bind 127.0.0.1 >"$LOG_FILE" 2>&1 &
+  echo $! >"$PID_FILE"
+fi
+
+echo "==> Attente de la page"
+for essai in $(seq 1 30); do
+  if curl -fsS "$BASE_URL/index.html" >/dev/null 2>&1; then
+    echo "  OK   $BASE_URL/index.html"
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "  KO   le site n'a pas démarré"
+cat "$LOG_FILE" 2>/dev/null || true
+exit 1

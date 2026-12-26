@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# ============================================================
+# Smoke tests de la carte de Noël : HTML, CSS, JS et send.php.
+# ============================================================
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+BASE_URL="${BASE_URL:-http://127.0.0.1:8090}"
+ECHECS=0
+
+ok()   { echo "  OK   $1"; }
+ko()   { echo "  KO   $1"; ECHECS=$((ECHECS + 1)); }
+
+echo "==> 1. Page HTML et ses deux boutons Oui / Non"
+if curl -fsS "$BASE_URL/index.html" >/dev/null 2>&1; then ok "index.html répond 200"; else ko "index.html ne répond pas"; fi
+HTML="$(curl -fsS "$BASE_URL/index.html" || true)"
+echo "$HTML" | grep -q 'id="oui"'  && ok "bouton Oui présent" || ko "bouton Oui absent"
+echo "$HTML" | grep -q 'id="refus"' && ok "bouton Non présent" || ko "bouton Non absent"
+echo "$HTML" | grep -q '>Non<' && ok "le libellé Non est conservé" || ko "le libellé Non a disparu"
+echo "$HTML" | grep -q 'Joyeux Noël' && ok "thème Joyeux Noël présent" || ko "thème Joyeux Noël absent"
+if echo "$HTML" | grep -q 'être ma copine'; then ko "ancien thème encore présent"; else ok "ancien thème retiré"; fi
+
+echo "==> 2. CSS et JavaScript reliés"
+if curl -fsS "$BASE_URL/style.css" >/dev/null 2>&1; then ok "style.css répond 200"; else ko "style.css ne répond pas"; fi
+if curl -fsS "$BASE_URL/script.js" >/dev/null 2>&1; then ok "script.js répond 200"; else ko "script.js ne répond pas"; fi
+curl -fsS "$BASE_URL/style.css" | grep -q '\.stage' && ok ".stage présent dans style.css" || ko ".stage absent de style.css"
+curl -fsS "$BASE_URL/style.css" | grep -q 'neige' && ok "flocons de neige animés présents" || ko "animation de neige absente"
+curl -fsS "$BASE_URL/script.js" | grep -q 'distanceBord' && ok "déplacement du bouton Non présent" || ko "déplacement du bouton Non absent"
+curl -fsS "$BASE_URL/script.js" | grep -q 'Joyeux Noël' && ok "message de Noël présent dans script.js" || ko "message de Noël absent de script.js"
+
+echo "==> 3. Bouton Non + derniers Oui + envoi automatique au clic sur Oui"
+curl -fsS "$BASE_URL/script.js" | grep -q "refus.textContent = 'Non'" && ok "le Non garde son libellé" || ko "le Non change encore de libellé"
+echo "$HTML" | grep -q 'id="yes"[^>]*>Oui<' && ok "grand Oui final présent" || ko "grand Oui final absent"
+echo "$HTML" | grep -q 'id="demarre"' && ok "bouton final présent" || ko "bouton final absent"
+if echo "$HTML" | grep -q "Je t'aime"; then ko "ancien libellé encore présent"; else ok "ancien libellé retiré"; fi
+if echo "$HTML" | grep -q 'id="envoyer"'; then ko "ancien bouton Envoyer ma réponse encore présent"; else ok "bouton Envoyer ma réponse supprimé"; fi
+curl -fsS "$BASE_URL/script.js" | grep -q 'function envoyerEmailAuto()' && ok "envoi automatique présent" || ko "envoi automatique absent"
+curl -fsS "$BASE_URL/script.js" | grep -q 'envoyerEmailAuto();' && ok "envoi déclenché au clic sur Oui" || ko "envoi non déclenché au clic sur Oui"
+curl -fsS "$BASE_URL/script.js" | grep -q 'send.php' && ok "service email présent" || ko "service email absent"
+curl -fsS "$BASE_URL/script.js" | grep -q 'SERVEUR_URL' && ok "serveur d'envoi permanent configuré" || ko "serveur d'envoi permanent absent"
+curl -fsS "$BASE_URL/script.js" | grep -q 'detecterServeur' && ok "détection du serveur (autre PC) présente" || ko "détection du serveur absente"
+curl -fsS "$BASE_URL/script.js" | grep -q "mailto:" && ok "envoi depuis la messagerie (autre PC) présent" || ko "envoi depuis la messagerie absent"
+if echo "$HTML" | grep -q 'src="config.js"'; then ok "config.js relié à la page"; else ko "config.js non relié"; fi
+curl -fsS "$BASE_URL/script.js" | grep -q 'api.web3forms.com' && ok "envoi automatique Web3Forms présent" || ko "envoi Web3Forms absent"
+curl -fsS "$BASE_URL/config.js" | grep -q 'web3formsKey' && ok "clé Web3Forms configurable" || ko "config.js invalide"
+
+echo "==> 4. Serveur d'envoi send.php"
+SEND="$(curl -fsS "$BASE_URL/send.php" 2>/dev/null || true)"
+echo "$SEND" | grep -q 'Serveur' && ok "send.php répond au test de disponibilité" || ko "send.php ne répond pas au test"
+echo "$SEND" | grep -q '"success":true' && ok "send.php répond en JSON success" || ko "send.php ne renvoie pas success"
+if curl -fsS -X OPTIONS -D - -o /dev/null "$BASE_URL/send.php" 2>/dev/null | grep -qi 'Access-Control-Allow-Origin'; then ok "send.php accepte les pages en double-clic (CORS)"; else ko "send.php refuse les pages en double-clic (CORS)"; fi
+
+echo ""
+if [ "$ECHECS" -eq 0 ]; then
+  echo "Smoke tests réussis : carte de Noël OK."
+  exit 0
+else
+  echo "$ECHECS smoke test(s) en échec."
+  exit 1
+fi

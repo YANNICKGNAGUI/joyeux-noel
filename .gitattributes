@@ -1,0 +1,10 @@
+# Fins de ligne : les scripts bash et fichiers web restent en LF (Linux/CI),
+# les scripts Windows peuvent être en CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.vbs text eol=crlf
+test/lint text eol=lf
+test/run text eol=lf
+test/smoke text eol=lf
+test/all text eol=lf

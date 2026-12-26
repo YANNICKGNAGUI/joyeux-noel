@@ -1,0 +1,427 @@
+/* ============================================================
+   Joyeux Noël — carte interactive
+   Le vrai curseur approche du bouton « Non » : le message change,
+   le bouton fuit, et le bouton vert « Oui » grandit à chaque étape.
+   ============================================================ */
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: #0a1c3d;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+}
+
+/* La scène occupe TOUT l'écran du PC.
+   1 unité --u = 1 pixel du design d'origine, mis à l'échelle
+   pour que la fenêtre tienne toujours dans la hauteur disponible. */
+.stage {
+  --u: 1px;                                             /* repli */
+  --u: calc(min(100cqw / 720, 100cqh / 1280) * 1.2);
+
+  container-type: size;
+  container-name: stage;
+
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 15% 10%, rgba(255, 209, 102, .18), transparent 42%),
+    radial-gradient(circle at 86% 88%, rgba(214, 40, 57, .22), transparent 46%),
+    linear-gradient(165deg, #0f2a52 0%, #143a70 45%, #0a1c3d 100%);
+  font-size: calc(28 * var(--u));
+  color: #ffffff;
+  isolation: isolate;
+}
+
+.stage > * { position: absolute; }
+
+/* ---------- Fond nuit de Noël avec flocons ---------- */
+.bg { inset: 0; pointer-events: none; overflow: hidden; }
+
+.bg span {
+  position: absolute;
+  top: -12%;
+  left: 50%;
+  color: rgba(255, 255, 255, .82);
+  font-size: calc(24 * var(--u));
+  line-height: 1;
+  animation: neige 10s linear infinite;
+  will-change: transform;
+}
+
+.bg span:nth-child(1)  { left: 6%;  font-size: calc(22 * var(--u)); animation-duration: 11s; animation-delay: -2s; }
+.bg span:nth-child(2)  { left: 15%; font-size: calc(14 * var(--u)); animation-duration: 9s;  animation-delay: -6.2s; }
+.bg span:nth-child(3)  { left: 24%; font-size: calc(28 * var(--u)); animation-duration: 13s; animation-delay: -4.1s; }
+.bg span:nth-child(4)  { left: 34%; font-size: calc(16 * var(--u)); animation-duration: 8.5s; animation-delay: -7.5s; }
+.bg span:nth-child(5)  { left: 43%; font-size: calc(20 * var(--u)); animation-duration: 12s; animation-delay: -1.3s; }
+.bg span:nth-child(6)  { left: 52%; font-size: calc(13 * var(--u)); animation-duration: 9.5s; animation-delay: -5s; }
+.bg span:nth-child(7)  { left: 61%; font-size: calc(26 * var(--u)); animation-duration: 14s; animation-delay: -8.4s; }
+.bg span:nth-child(8)  { left: 70%; font-size: calc(18 * var(--u)); animation-duration: 10.5s; animation-delay: -3.6s; }
+.bg span:nth-child(9)  { left: 78%; font-size: calc(30 * var(--u)); animation-duration: 12.5s; animation-delay: -9.2s; }
+.bg span:nth-child(10) { left: 86%; font-size: calc(15 * var(--u)); animation-duration: 8.8s; animation-delay: -1.8s; }
+.bg span:nth-child(11) { left: 93%; font-size: calc(22 * var(--u)); animation-duration: 11.5s; animation-delay: -6.8s; }
+.bg span:nth-child(12) { left: 58%; font-size: calc(12 * var(--u)); animation-duration: 7.5s; animation-delay: -4.4s; }
+
+@keyframes neige {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  10%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate3d(calc(34 * var(--u)), 118vh, 0) rotate(360deg); opacity: 0; }
+}
+
+/* ---------- Fenêtre blanche ---------- */
+.popup {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(590 * var(--u));
+  min-height: calc(690 * var(--u));
+  padding: calc(44 * var(--u)) calc(42 * var(--u)) calc(48 * var(--u));
+  background: #fffdf7;
+  border: calc(3 * var(--u)) solid #ffd166;
+  border-radius: calc(38 * var(--u));
+  box-shadow: 0 calc(18 * var(--u)) calc(60 * var(--u)) rgba(0, 0, 0, .45);
+  text-align: center;
+  z-index: 4;
+  transition: opacity .35s ease, transform .35s ease;
+}
+.stage:is([data-phase="yes"], [data-phase="card"]) .popup {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -50%) scale(.96);
+  pointer-events: none;
+}
+
+.emojis {
+  position: relative;
+  height: calc(150 * var(--u));
+  margin-bottom: calc(6 * var(--u));
+}
+.emoji {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(112 * var(--u));
+  line-height: 1;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease, transform .25s ease;
+  transform: scale(.85);
+}
+
+/* L'emoji change avec l'étape */
+.stage[data-step="0"] .emo-1,
+.stage[data-step="1"] .emo-2,
+.stage:is([data-step="2"], [data-step="3"], [data-step="8"], [data-step="9"], [data-step="10"], [data-step="11"]) .emo-3,
+.stage:is([data-step="4"], [data-step="5"], [data-step="6"], [data-step="7"]) .emo-4,
+.stage:is([data-step="12"], [data-step="13"], [data-step="14"]) .emo-6 {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+}
+
+.title {
+  margin: 0 0 calc(14 * var(--u));
+  font-size: calc(43 * var(--u));
+  line-height: 1.16;
+  font-weight: 800;
+  color: #c1121f;
+}
+.title span { white-space: nowrap; }
+
+.subtitle {
+  margin: 0 0 calc(44 * var(--u));
+  min-height: calc(70 * var(--u));
+  font-family: "Segoe Script", "Bradley Hand", cursive;
+  font-size: calc(28 * var(--u));
+  color: #6b7c93;
+}
+
+.badge {
+  display: inline-block;
+  margin: calc(-24 * var(--u)) 0 calc(26 * var(--u));
+  padding: calc(10 * var(--u)) calc(26 * var(--u));
+  border-radius: 999px;
+  background: #e6f4ea;
+  color: #147a3c;
+  font-size: calc(26 * var(--u));
+  font-weight: 700;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease;
+}
+.stage:is([data-step="4"], [data-step="5"], [data-step="6"], [data-step="7"], [data-step="8"], [data-step="9"], [data-step="10"], [data-step="11"], [data-step="12"], [data-step="13"], [data-step="14"]) .badge {
+  opacity: 1;
+  visibility: visible;
+}
+
+.actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(18 * var(--u));
+  justify-content: center;
+  align-items: center;
+  min-height: calc(110 * var(--u));
+}
+
+/* Champ « Dernière chance » sous le bouton Oui */
+.champ-derniere {
+  margin-top: calc(62 * var(--u));
+  display: inline-block;
+  padding: calc(10 * var(--u)) calc(26 * var(--u));
+  border: calc(2 * var(--u)) solid #f3c969;
+  border-radius: calc(999 * var(--u));
+  background: #fff7e0;
+  color: #b45309;
+  font-size: calc(24 * var(--u));
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s ease;
+}
+.stage[data-step="14"] .champ-derniere { opacity: 1; visibility: visible; }
+
+/* Quand il fuit, le champ se détache de la carte et se déplace comme les autres */
+.stage > .champ-derniere {
+  position: absolute;
+  z-index: 6;
+  margin-top: 0;
+  transform: translate(-50%, -50%);
+  transition: left .23s cubic-bezier(.2, .8, .3, 1), top .23s cubic-bezier(.2, .8, .3, 1), opacity .3s ease;
+}
+
+/* ---------- Boutons ---------- */
+.btn, .float {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 800;
+  color: #fff;
+  font-size: calc(30 * var(--u));
+  padding: calc(20 * var(--u)) calc(36 * var(--u));
+  border-radius: 999px;
+  box-shadow: 0 calc(8 * var(--u)) calc(18 * var(--u)) rgba(20, 10, 0, .28);
+  white-space: nowrap;
+}
+
+/* Le bouton vert grandit à chaque étape */
+.btn-oui {
+  --grow: 1;
+  background: linear-gradient(135deg, #34a853, #0f7a3d);
+  min-width: calc(210 * var(--u));
+  transform: scale(var(--grow));
+  transition: transform .4s cubic-bezier(.2, .8, .3, 1.25), box-shadow .4s ease;
+  z-index: 2;
+}
+.stage[data-step="14"] .btn-oui {
+  animation: battement 1.5s ease-in-out infinite;
+}
+
+/* Sur les deux dernières chances, le clic sur Oui envahit l'écran */
+.stage.oui-plein-ecran .btn-oui {
+  z-index: 30;
+  transition: transform .5s ease-in, border-radius .5s ease-in;
+  border-radius: calc(120 * var(--u));
+}
+@keyframes battement {
+  0%, 100% { transform: scale(var(--grow)); }
+  50%      { transform: scale(calc(var(--grow) * 1.06)); }
+}
+
+.refus { background: linear-gradient(135deg, #8fa3c8, #4a5d8a); }
+
+/* Quand il quitte la fenêtre, le bouton « non » devient flottant */
+.stage > .refus {
+  z-index: 6;
+  transform: translate(-50%, -50%);
+  transition: left .23s cubic-bezier(.2, .8, .3, 1), top .23s cubic-bezier(.2, .8, .3, 1), background .3s ease;
+}
+.stage:is([data-phase="yes"], [data-phase="card"]) .refus {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.float {
+  position: absolute;
+  z-index: 6;
+  font-size: calc(24 * var(--u));
+  padding: calc(14 * var(--u)) calc(24 * var(--u));
+  background: linear-gradient(135deg, #ffb703, #e85d04);
+}
+
+.btn:focus-visible,
+.champ-derniere:focus-visible,
+.float:focus-visible {
+  outline: calc(3 * var(--u)) solid #ffd166;
+  outline-offset: calc(3 * var(--u));
+}
+
+/* ---------- Écran « Oui » ---------- */
+.yes-screen {
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background: linear-gradient(160deg, #1f9d55, #0f7a3d 60%, #0a5c2e);
+  opacity: 0;
+  visibility: hidden;
+  cursor: pointer;
+  transition: opacity .4s ease;
+}
+.stage[data-phase="yes"] .yes-screen { opacity: 1; visibility: visible; }
+
+.yes {
+  font-family: "Segoe Script", "Bradley Hand", cursive;
+  font-size: calc(196 * var(--u));
+  color: #fff;
+  text-shadow: 0 calc(8 * var(--u)) calc(24 * var(--u)) rgba(0, 45, 18, .35);
+  line-height: 1;
+}
+.yes-heart {
+  margin-top: calc(26 * var(--u));
+  font-size: calc(120 * var(--u));
+  filter: drop-shadow(0 calc(8 * var(--u)) calc(14 * var(--u)) rgba(0, 45, 18, .3));
+}
+.demarre { top: calc(120 * var(--u)); right: calc(26 * var(--u)); }
+
+/* ---------- Carte finale ---------- */
+.card {
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 209, 102, .16), transparent 40%),
+    linear-gradient(160deg, #123a73, #0d2957 50%, #081a3c);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .5s ease;
+}
+.stage[data-phase="card"] .card { opacity: 1; visibility: visible; }
+
+.card::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  width: calc(610 * var(--u));
+  height: calc(600 * var(--u));
+  transform: translate(-50%, -50%);
+  background: #fffdf7;
+  border: calc(3 * var(--u)) solid #ffd166;
+  border-radius: calc(42 * var(--u));
+  box-shadow: 0 calc(20 * var(--u)) calc(60 * var(--u)) rgba(0, 0, 0, .5);
+}
+.card-face {
+  position: relative;
+  z-index: 1;
+  font-size: calc(110 * var(--u));
+  line-height: 1;
+  margin-bottom: calc(22 * var(--u));
+}
+.card-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  width: calc(540 * var(--u));
+  font-size: calc(52 * var(--u));
+  line-height: 1.2;
+  font-weight: 800;
+  color: #c1121f;
+}
+.card-sign {
+  position: relative;
+  z-index: 1;
+  margin: calc(28 * var(--u)) 0 0;
+  font-family: "Segoe Script", "Bradley Hand", cursive;
+  font-size: calc(40 * var(--u));
+  color: #147a3c;
+}
+.mail-lien {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(26 * var(--u));
+  padding: calc(11 * var(--u)) calc(24 * var(--u));
+  border-radius: 999px;
+  background: #c1121f;
+  color: #fff;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Confirmation affichée après un envoi réussi */
+.confirmation {
+  position: relative;
+  z-index: 1;
+  margin: calc(22 * var(--u)) 0 0;
+  font-family: "Segoe Script", "Bradley Hand", cursive;
+  font-size: calc(26 * var(--u));
+  color: #147a3c;
+}
+
+/* Erreur d'envoi (serveur arrêté, page ouverte en file://, etc.) */
+.erreur {
+  position: relative;
+  z-index: 1;
+  margin: calc(18 * var(--u)) 0 0;
+  width: calc(500 * var(--u));
+  font-size: calc(21 * var(--u));
+  line-height: 1.35;
+  color: #a3123f;
+}
+
+/* Lien de secours : ouvre la messagerie avec l'email prérempli */
+.lien-mail {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  margin-top: calc(16 * var(--u));
+  color: #c1121f;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+}
+.lien-mail[hidden] {
+  display: none;
+}
+.card-emojis { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.card-emojis span {
+  position: absolute;
+  font-size: calc(40 * var(--u));
+  animation: flottement 3s ease-in-out infinite alternate;
+}
+.card-emojis span:nth-child(1) { left: 8%;  top: 18%; animation-delay: -.3s; }
+.card-emojis span:nth-child(2) { left: 82%; top: 14%; font-size: calc(30 * var(--u)); animation-delay: -1.4s; }
+.card-emojis span:nth-child(3) { left: 14%; top: 66%; font-size: calc(32 * var(--u)); animation-delay: -2.1s; }
+.card-emojis span:nth-child(4) { left: 86%; top: 72%; animation-delay: -.8s; }
+.card-emojis span:nth-child(5) { left: 50%; top: 8%;  font-size: calc(28 * var(--u)); animation-delay: -2.7s; }
+.card-emojis span:nth-child(6) { left: 38%; top: 86%; font-size: calc(26 * var(--u)); animation-delay: -1.9s; }
+.card-emojis span:nth-child(7) { left: 66%; top: 90%; font-size: calc(34 * var(--u)); animation-delay: -.5s; }
+
+@keyframes flottement {
+  from { transform: translateY(0) rotate(-8deg); }
+  to   { transform: translateY(calc(-14 * var(--u))) rotate(8deg); }
+}
+
+/* ---------- Accessibilité ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}

@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# ============================================================
+# Lint du projet Joyeux Noël (carte interactive : HTML + CSS + JS)
+# Vérifie les fichiers, les liens, les boutons, l'email et les syntaxes.
+# Aucune base de données, aucun Docker.
+# ============================================================
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "==> 1. Fichiers attendus"
+for fichier in index.html style.css config.js script.js send.php send-outlook.ps1 serveur-cache.vbs demarrer.bat test/ci.yml .github/workflows/ci.yml; do
+  if [ -f "$fichier" ]; then
+    echo "  OK   $fichier"
+  else
+    echo "  KO   $fichier manquant"
+    exit 1
+  fi
+done
+
+if cmp -s test/ci.yml .github/workflows/ci.yml; then
+  echo "  OK   test/ci.yml et .github/workflows/ci.yml sont identiques"
+else
+  echo "  KO   test/ci.yml et .github/workflows/ci.yml diffèrent"
+  exit 1
+fi
+
+echo "==> 2. Liaisons HTML -> CSS / JS"
+grep -q 'href="style.css"' index.html || { echo "  KO   style.css non relié"; exit 1; }
+grep -q 'src="script.js"' index.html || { echo "  KO   script.js non relié"; exit 1; }
+grep -q 'src="config.js"' index.html || { echo "  KO   config.js non relié"; exit 1; }
+echo "  OK   style.css, script.js et config.js sont reliés dans index.html"
+
+echo "==> 3. Thème Joyeux Noël"
+grep -q 'Joyeux Noël' index.html || { echo "  KO   « Joyeux Noël » absent de index.html"; exit 1; }
+grep -q 'Tu as été sage cette année' index.html || { echo "  KO   la question de Noël est absente de index.html"; exit 1; }
+grep -q 'Joyeux Noël' script.js || { echo "  KO   « Joyeux Noël » absent de script.js"; exit 1; }
+grep -q 'Joyeux Noël' send.php || { echo "  KO   « Joyeux Noël » absent de send.php"; exit 1; }
+if grep -q 'être ma copine' index.html script.js send.php; then
+  echo "  KO   l'ancien thème « être ma copine » est encore présent"
+  exit 1
+fi
+echo "  OK   thème de Noël en place, ancien thème retiré"
+
+echo "==> 4. Boutons Oui / Non"
+grep -q 'id="oui"' index.html || { echo "  KO   bouton Oui manquant"; exit 1; }
+grep -q 'id="refus"' index.html || { echo "  KO   bouton Non manquant"; exit 1; }
+grep -q '>Non<' index.html || { echo "  KO   le bouton Non ne s'affiche plus"; exit 1; }
+grep -q "refus.addEventListener('click', avancer)" script.js || { echo "  KO   bouton Non non relié"; exit 1; }
+grep -q 'function avancer()' script.js || { echo "  KO   fonction avancer absente"; exit 1; }
+grep -q 'distanceBord' script.js || { echo "  KO   déplacement du bouton Non absent"; exit 1; }
+echo "  OK   le bouton Non se déplace"
+
+echo "==> 5. Bouton Non + derniers Oui + envoi automatique au clic sur Oui"
+grep -q "refus.textContent = 'Non'" script.js || { echo "  KO   le bouton Non ne garde pas son libellé"; exit 1; }
+if grep -q 'e\.label' script.js; then
+  echo "  KO   le bouton Non change encore de libellé"
+  exit 1
+fi
+grep -q 'id="yes"[^>]*>Oui<' index.html || { echo "  KO   le grand Oui final manque"; exit 1; }
+grep -q 'id="demarre"[^>]*>Oui<' index.html || { echo "  KO   le bouton final Oui manque"; exit 1; }
+grep -q 'id="demarre"' index.html || { echo "  KO   bouton final manquant"; exit 1; }
+grep -q 'id="demarre".*>Oui<' index.html || { echo "  KO   le bouton final n'affiche pas Oui"; exit 1; }
+if grep -q "Je t'aime" index.html; then
+  echo "  KO   un ancien libellé est encore présent dans index.html"
+  exit 1
+fi
+grep -q 'function envoyerEmail()' script.js || { echo "  KO   fonction d'envoi absente"; exit 1; }
+grep -q 'send.php' script.js || { echo "  KO   service d'email absent"; exit 1; }
+grep -q 'SERVEUR_URL' script.js || { echo "  KO   adresse du serveur d'envoi absente"; exit 1; }
+grep -q 'detecterServeur' script.js || { echo "  KO   détection du serveur absente"; exit 1; }
+grep -q "mailto:" script.js || { echo "  KO   envoi par la messagerie (autre PC) absent"; exit 1; }
+grep -q 'api.web3forms.com' script.js || { echo "  KO   envoi automatique Web3Forms absent"; exit 1; }
+grep -q 'web3formsKey' config.js || { echo "  KO   clé Web3Forms absente de config.js"; exit 1; }
+grep -q 'Access-Control-Allow-Origin' send.php || { echo "  KO   en-têtes CORS absents de send.php"; exit 1; }
+grep -q 'Outlook.Application' send-outlook.ps1 || { echo "  KO   envoi Outlook absent"; exit 1; }
+grep -q 'function envoyerEmailAuto()' script.js || { echo "  KO   envoi automatique absent"; exit 1; }
+grep -q 'envoyerEmailAuto();' script.js || { echo "  KO   l'envoi n'est pas déclenché au clic sur Oui"; exit 1; }
+if grep -q 'id="envoyer"' index.html; then
+  echo "  KO   l'ancien bouton Envoyer ma réponse est encore présent"
+  exit 1
+fi
+echo "  OK   le Non reste Non, les deux derniers boutons sont Oui, l'email part au clic sur Oui"
+
+echo "==> 6. Classes CSS principales"
+for classe in stage popup btn actions yes-screen card; do
+  if grep -q "\\.$classe" style.css; then
+    echo "  OK   .$classe"
+  else
+    echo "  KO   .$classe absent de style.css"
+    exit 1
+  fi
+done
+
+echo "==> 7. Syntaxe JavaScript et PHP"
+if command -v node >/dev/null 2>&1; then
+  node --check script.js
+  node --check config.js
+else
+  echo "  KO   node est requis pour vérifier script.js"
+  exit 1
+fi
+if command -v php >/dev/null 2>&1; then
+  php -l send.php >/dev/null
+  php -l mail.config.example.php >/dev/null
+  echo "  OK   syntaxe PHP valide"
+else
+  echo "  OK   PHP absent de ce poste (vérifié plus tard par le job d'intégration)"
+fi
+
+echo ""
+echo "Lint terminé : tout est OK."

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Joyeux Noël 🎄 — Tu as été sage cette année ?</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Scène 720 x 1280 (format vertical de la vidéo) -->
+  <main class="stage" data-step="0" data-phase="question">
+
+    <!-- Fond nuit de Noël avec flocons de neige -->
+    <div class="bg" aria-hidden="true">
+      <span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span>
+      <span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span>
+      <span>❄</span><span>❄</span>
+    </div>
+
+    <!-- La fenêtre de question -->
+    <section class="popup" aria-label="La question de Noël">
+      <div class="emojis" aria-hidden="true">
+        <span class="emoji emo-1">🎅</span>
+        <span class="emoji emo-2">😟</span>
+        <span class="emoji emo-3">😭</span>
+        <span class="emoji emo-4">🙏</span>
+        <span class="emoji emo-6">🥺</span>
+      </div>
+
+      <h1 class="title">Tu as été sage cette année&nbsp;? <span>🎄</span></h1>
+      <p class="subtitle" id="subtitle">Le Père Noël a une question très importante…</p>
+      <div class="badge">S'il te plaît 🙏</div>
+
+      <div class="actions">
+        <button class="btn btn-oui" id="oui" type="button">Oui 🎁</button>
+        <button class="btn refus" id="refus" type="button">Non</button>
+      </div>
+
+      <button class="champ-derniere" id="champDerniere" type="button">Dernière chance !</button>
+    </section>
+
+    <!-- Écran vert « Oui » -->
+    <section class="yes-screen" aria-label="Réponse positive">
+      <div class="yes" id="yes">Oui</div>
+      <div class="yes-heart">🎁</div>
+      <button class="float demarre" id="demarre" type="button">Oui</button>
+    </section>
+
+    <!-- Carte finale de Noël -->
+    <section class="card" aria-label="Carte de Noël">
+      <div class="card-emojis" aria-hidden="true">
+        <span>🎄</span><span>🎅</span><span>🎁</span><span>⭐</span>
+        <span>❄️</span><span>🔔</span><span>🦌</span>
+      </div>
+      <div class="card-face">🎅</div>
+      <p class="card-title">Joyeux Noël&nbsp;! 🎄</p>
+      <p class="card-sign">Le Père Noël</p>
+      <p class="confirmation" id="confirmation" aria-live="polite" hidden></p>
+      <p class="erreur" id="erreur" aria-live="assertive" hidden></p>
+      <a class="lien-mail" id="lienMail" hidden>Ouvrir ma messagerie</a>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

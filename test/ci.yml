@@ -1,0 +1,76 @@
+name: CI - Joyeux Noël
+
+# Le YAML relie les fichiers du dossier test : lint -> run -> smoke.
+# Copie identique de test/ci.yml (GitHub ne lit que .github/workflows).
+# Carte de Noël (HTML + CSS + JS) avec un point d'envoi PHP (send.php).
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "20"
+  PORT: "8090"
+  BASE_URL: "http://127.0.0.1:8090"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Vérifier le projet
+        run: bash test/lint
+
+  integration:
+    name: Serveur + Smoke
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Installer PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+
+      - name: Démarrer le serveur
+        run: bash test/run
+
+      - name: Lancer les smoke tests
+        run: bash test/smoke
+
+      - name: Afficher le journal du serveur en cas d'échec
+        if: failure()
+        run: cat .test-server.log || true
+
+      - name: Arrêter le serveur
+        if: always()
+        run: |
+          if [ -f .test-server.pid ]; then
+            kill "$(cat .test-server.pid)" 2>/dev/null || true
+            rm -f .test-server.pid
+          fi
